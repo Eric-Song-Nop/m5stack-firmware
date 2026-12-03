@@ -57,7 +57,7 @@ advances its own clock from the frame count and takes key clicks from
 | Pull-down status bar: battery gauge, level, charging colour and bolt, spring motion, auto-hide 1.8 s / 6 s | done |
 | WatchFace: classic (three modes), number flow (ten themes), big number (four palettes), simple (ten themes, second dot, tips), swipe and A/B face switching, accelerometer rotation | done |
 | Boot logo (StopWatch, Starting up ..., V0.5) for the first frame | done |
-| Stopwatch: start, stop, resume, reset, cumulative laps newest first, scrolling lap list, key press spring | done |
+| Stopwatch: start, stop, resume, reset, cumulative laps newest first, scrolling lap list (the rows in view are mounted), key press spring | done |
 | AlarmClock: list with switches, scrolling, long-press delete dialog, add screen with hour/minute rollers (default 07:00), daily trigger once per day, trigger screen with the factory beep/vibration pattern | done |
 | Settings: scrolling menu, brightness (10–100) and volume (0–100, step 5) sliders, button sound/vibration switches, time and date rollers, version, ten-tap blue screen | done |
 | Settings: Wi-Fi page | partial: the switch and its saved state work; the firmware has no Wi-Fi station or setup access point |
@@ -160,8 +160,9 @@ writes every glyph the app shows, cropped to its ink, recoloured to each
 colour it is shown in (images take no text colour), as RGBA4444 on
 power-of-two canvases; glyphs taller than 64 px are two tiles. It also
 writes `glyphs.ts` (advances for the model's layout in `textlayout.ts`),
-the `Glyphs*.tsx` views (one per font and colour, one `<Show>` per glyph and
-slot) and `DigitStrip.tsx`. Colour sets: Maple Mono 28 in white, #CDEBF9,
+the `Glyphs*.tsx` views (one per font and colour, one `Image` per slot and tile,
+whose name and box a ternary over the codepoint selects, `scripts/pick.ts`) and
+`DigitStrip.tsx`. Colour sets: Maple Mono 28 in white, #CDEBF9,
 #D9D9D9, #D8F2FF and #738086; Maple Mono 48 in #D8F2FF; Commissioner 64
 and 108 in the ten theme time colours (theme 0 is white, which also serves
 the trigger, slider value and ":("). 408 images, 1,812,480 bytes. Run
