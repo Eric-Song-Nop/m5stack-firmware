@@ -300,7 +300,7 @@ docs/                     reference documentation
   point (the window shows the factory text) or USB-A host.
 - StopWatch: no Wi-Fi station or Wi-Fi setup access point (the badge
   editor runs its own access point); FluidBox simulates 48 particles instead
-  of the factory's 450. The JS image does not start on the board
+  of the factory's 450. The JS image runs out of memory in use
   ([programs/stopwatch](programs/stopwatch/README.md#validation)): flash the
   AOT image.
 - CoreP4X: no Wi-Fi (the optional ESP32-C6 module is not driven; the window

@@ -39,11 +39,11 @@ embeds `apps/stopwatch-factory` with `m5_pocket_app()`.
   contact as `touch` (a task of core 0 reads it over I2C every 16 ms, and
   the app task's input poll takes the latest sample),
   KEYA/KEYB as `BTN.LTRIGGER`/`BTN.RTRIGGER`, a 6 MiB
-  QuickJS heap in PSRAM and the app task on core 1. In JS mode its stack is
-  64 KiB of internal RAM (the request hook writes NVS). In AOT mode it is
-  256 KiB of PSRAM: the compiled application uses 69,360 bytes of stack, and
-  internal RAM has no free block of that size when the task is created. The
-  host then runs the request hook on its
+  QuickJS heap in PSRAM and the app task on core 1. Its stack is in PSRAM,
+  128 KiB in JS mode and 256 KiB in AOT mode: the application uses 60,112
+  bytes of stack in JS mode and 69,360 in AOT mode. When the task is created,
+  internal RAM has no free block for the AOT stack and one of 64 KiB only
+  without the frame profiler. The host therefore runs the request hook on its
   helper task (12 KiB of internal RAM,
   `CONFIG_M5_POCKET_APP_INTERNAL_STACK`), and `badge_texture_update` passes
   the badge decode, which reads FAT, to it with `m5_pocket_app_run_internal`
@@ -67,7 +67,8 @@ embeds `apps/stopwatch-factory` with `m5_pocket_app()`.
 
 `pocket.host.json` is the host contract (`m5stack-stopwatch`: 466 × 466,
 native presentation, cadence 60, `input.buttons`, `input.touch`,
-`text.glyphs.baked`). The application's host config is
+`text.glyphs.baked`). Its `bytecode` entry makes the JS bundle carry QuickJS
+bytecode instead of source. The application's host config is
 `apps/stopwatch-factory/pocket.host.config.ts`.
 
 ## Badge service
@@ -240,7 +241,7 @@ bun run pocket compile --config apps/stopwatch-factory/pocket.host.config.ts --a
 
 | Mode | `m5stack_stopwatch.bin` | Free in the 12 MiB app partition | Static DIRAM | Validated by |
 | --- | --- | --- | --- | --- |
-| JS | 11,406,624 bytes (bundle about 8.9 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 9 % | 153,901 of 341,760 bytes | firmware build; does not start on the board |
+| JS | 10,810,672 bytes (bundle about 8.4 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 14 % | 153,901 of 341,760 bytes | device run; runs out of memory in use, see below |
 | AOT | 10,682,240 bytes | 15 % | 152,461 of 341,760 bytes | device run |
 
 AOT pictures stay in flash and are decoded under the runtime's texture
@@ -276,13 +277,19 @@ the longest time from a frame's flush to its last transfer was 67.8 ms. The devi
 presentation; the picture was not captured. The app task used 69,548 of
 262,144 stack bytes and the helper task 1,460 of 12,288.
 
-**JS mode does not start on the board.** The firmware restarts in a loop:
+**Device run (JS).** Same board and ESP-IDF, PocketJS `5ce7a892`. The
+firmware boots to the launcher and ran there for 120 s without a reset.
+**It does not hold up in use: flash the AOT image.**
 
-- The runtime refuses a package larger than its `heap_limit`
-  (`boot failed: Package(TooLarge)`): the bundle has 8,968,872 bytes and
-  `main/main.c` sets the limit to 4 MiB.
-- With a limit of 12 MiB the package loads and QuickJS stops after about
-  6.5 s with `SyntaxError: invalid assignment left-hand side`.
+- Recording a lap in Stopwatch ran out of PSRAM (`InternalError: out of
+  memory`) and the picture froze until a reset. Each lap mounts two
+  `GlyphsLap` views of 187 `<Show>` nodes, the likely cause.
+- The launcher runs at about 13 frames per second and FluidBox at 1 to 2.
 
-The JS bundle runs in the PocketJS simulator (`tools/screenshots.ts`). On
-the board, use AOT mode.
+Both were measured with the profiler build.
+
+The bundle has to be bytecode. Parsing its 1.2 MB of source takes more than
+the 7.4 MB of PSRAM free at boot, and QuickJS reports the failed allocation
+as a `SyntaxError` (`invalid assignment left-hand side`). `heap_limit` also
+bounds the bundle's size: a larger bundle ends the boot with
+`Package(TooLarge)`.

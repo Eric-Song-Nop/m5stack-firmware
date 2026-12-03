@@ -144,11 +144,8 @@ void app_main(void) {
   config.input.touch = touch;
   config.before_frame = before_frame;
   config.on_request = on_request;
-  config.heap_limit = 4 * 1024 * 1024;
-  config.js_heap_limit = 6 * 1024 * 1024;
-  config.js_stack_limit = 48 * 1024;
-  config.js_prefer_psram = true;
 #if CONFIG_M5_POCKET_APP_MODE_AOT
+  config.heap_limit = 4 * 1024 * 1024;
   /* The compiled application used 68,048 bytes of stack while it mounted
    * (measured). Internal RAM has no free block of 80 KiB at this point, so
    * the stack is in PSRAM; the host runs the request hook, which writes NVS
@@ -156,8 +153,16 @@ void app_main(void) {
   config.task_stack_bytes = 256 * 1024;
   config.task_stack_caps = MALLOC_CAP_SPIRAM;
 #else
-  /* Internal-RAM stack: the request hook writes NVS (flash). */
-  config.task_stack_bytes = 64 * 1024;
+  /* The bundle stays in flash: the limit is the app partition's size. */
+  config.heap_limit = 12 * 1024 * 1024;
+  config.js_heap_limit = 6 * 1024 * 1024;
+  config.js_prefer_psram = true;
+  /* The app task used 60,112 bytes of stack (measured). Internal RAM has
+   * about that much in one block at this point, so the stack is in PSRAM, as
+   * in AOT mode. */
+  config.js_stack_limit = 96 * 1024;
+  config.task_stack_bytes = 128 * 1024;
+  config.task_stack_caps = MALLOC_CAP_SPIRAM;
 #endif
   config.task_core = 1;
 
