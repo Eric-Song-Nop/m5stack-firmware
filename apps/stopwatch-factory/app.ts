@@ -2,7 +2,7 @@
 // views render; the state modules beside it hold the per-app logic in plain
 // fields, and `frame` publishes their results once per frame.
 import { createSignal } from "solid-js";
-import { cos, f32, f64, frames, idiv, len, push, round, sin, type Color, type Deg, type i32 } from "@pocketjs/framework/solid/std";
+import { cos, f32, f64, frames, idiv, imod, len, max, min, push, round, sin, type Color, type Deg, type i32 } from "@pocketjs/framework/solid/std";
 import * as device from "./device";
 import * as input from "./input";
 import * as launcher from "./launcher";
@@ -543,12 +543,31 @@ function publishStopwatch(): void {
     setSwTimeIds(textlayout.ids(elapsed));
     setSwTimeXs(textlayout.centred(elapsed, glyphs.M48_CODES, glyphs.M48_ADVANCE, 233));
   }
+  publishLaps();
+  setSwLapScroll(lapScroll);
+  setSwLeftOffset(round(motion.springPos[motion.SPRING_STOPWATCH_LEFT]));
+  setSwRightOffset(round(motion.springPos[motion.SPRING_STOPWATCH_RIGHT]));
+}
+
+// The laps panel shows a window of 214 px on rows of 48 px, newest first: at
+// most LAP_ROWS of them, whatever the number of laps. A row keeps its lap while
+// the list moves, and a lap that leaves the window frees its row for the next.
+const LAP_ROWS: i32 = 7;
+let lapsShown: i32 = -1;
+let lapsFirst: i32 = -1;
+
+function publishLaps(): void {
   const count = len(stopwatch.laps);
-  if (len(swLaps()) !== count) {
+  // Rows above `first` end above the panel; the rows begin 24 px below its top.
+  const first = min(lapScroll > 58 ? idiv(lapScroll - 58, 48) : 0, max(0, count - 1));
+  if (count !== lapsShown || first !== lapsFirst) {
+    lapsShown = count;
+    lapsFirst = first;
     const rows: LapRow[] = [];
-    for (let i = 0; i < count; i++) {
+    for (let line: i32 = first; line < min(count, first + LAP_ROWS); line++) {
+      const i: i32 = count - 1 - line;
       push(rows, {
-        id: i,
+        id: imod(i, LAP_ROWS),
         title: `LAP ${i + 1}`,
         titleIds: textlayout.ids(`LAP ${i + 1}`),
         titleXs: textlayout.pens(`LAP ${i + 1}`, glyphs.M28_CODES, glyphs.M28_ADVANCE, 64),
@@ -560,14 +579,11 @@ function publishStopwatch(): void {
           glyphs.M28_ADVANCE,
           402 - textlayout.width(stopwatch.format(stopwatch.laps[i]), glyphs.M28_CODES, glyphs.M28_ADVANCE),
         ),
-        y: (count - 1 - i) * 48,
+        y: line * 48,
       });
     }
     setSwLaps(rows);
   }
-  setSwLapScroll(lapScroll);
-  setSwLeftOffset(round(motion.springPos[motion.SPRING_STOPWATCH_LEFT]));
-  setSwRightOffset(round(motion.springPos[motion.SPRING_STOPWATCH_RIGHT]));
 }
 
 function stopwatchFrame(): void {
