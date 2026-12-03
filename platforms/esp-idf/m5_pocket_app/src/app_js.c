@@ -31,6 +31,8 @@ typedef struct {
   pocket_runtime *runtime;
   pocket_guest_idf *guest;
   pocket_memory_package package;
+  /* The collector threshold limit_gc_growth set. */
+  size_t gc_threshold;
   /* Name bindings m5.textures has not delivered yet. */
   struct {
     char *name;
@@ -244,6 +246,10 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
     return ESP_FAIL;
   }
   err = install_namespace(pocket_guest_idf_context(js->guest));
+  if (err == ESP_OK && config->js_texture_budget)
+    err = check(pocket_runtime_set_texture_budget(js->runtime,
+                                                  config->js_texture_budget),
+                "set_texture_budget");
   if (err != ESP_OK)
     return err;
   active = js;
@@ -254,8 +260,24 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
   return ESP_OK;
 }
 
+/* A page that unmounts leaves cycles: its components refer to each other.
+ * QuickJS collects them once its heap exceeds a threshold, which each
+ * collection sets to 3/2 of the bytes it left. This replaces a threshold
+ * QuickJS set by those bytes plus js_gc_growth, so that the next page does not
+ * wait for a heap that PSRAM cannot hold. */
+static void limit_gc_growth(js_backend *js, size_t growth) {
+  JSRuntime *runtime = JS_GetRuntime(pocket_guest_idf_context(js->guest));
+  const size_t threshold = JS_GetGCThreshold(runtime);
+  if (threshold == js->gc_threshold)
+    return;
+  js->gc_threshold = threshold / 3 * 2 + growth;
+  JS_SetGCThreshold(runtime, js->gc_threshold);
+}
+
 int32_t m5_pocket_backend_tick(m5_pocket_app *app) {
   js_backend *js = app->backend;
+  if (app->config.js_gc_growth)
+    limit_gc_growth(js, app->config.js_gc_growth);
   int32_t status = pocket_runtime_tick(js->runtime);
   if (status != POCKET_STATUS_OK && app->stats.frame_errors == 0)
     ESP_LOGE(TAG, "guest: %s", pocket_guest_idf_error(js->guest));

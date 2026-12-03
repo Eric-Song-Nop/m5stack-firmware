@@ -311,6 +311,8 @@ register further `pocket_input_source_v1` objects, such as
 | `js_heap_limit` | 2 MiB | QuickJS heap limit (JS mode) |
 | `js_stack_limit` | 64 KiB | QuickJS stack limit; keep below the task stack |
 | `js_prefer_psram` | false | QuickJS allocations from PSRAM first |
+| `js_texture_budget` | 0 (every picture once drawn) | Decoded bytes of the bundle's pictures kept past a frame (JS mode) |
+| `js_gc_growth` | 0 (half of what the last collection left) | Bytes the QuickJS heap may grow before its cycle collector runs (JS mode). A page that unmounts leaves cycles |
 | `task_stack_bytes` | `CONFIG_M5_POCKET_APP_TASK_STACK` | App task stack |
 | `task_stack_caps` | 0 (internal RAM) | `MALLOC_CAP_SPIRAM` puts the stack in PSRAM; see [Flash operations](#flash-operations-from-the-hooks) |
 | `task_priority`, `task_core` | Kconfig, -1 | `-1` = no affinity |

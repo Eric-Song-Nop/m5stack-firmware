@@ -186,6 +186,12 @@ typedef struct {
    * rate. A return of 0 (no refresh in time) leaves that frame to the
    * host's timer. */
   uint32_t (*wait_refresh)(void *context);
+  /* JS mode: decoded bytes of the bundle's pictures kept past a frame (0:
+   * every picture once drawn). An AOT application sets its own in mount. */
+  size_t js_texture_budget;
+  /* JS mode: bytes the QuickJS heap may grow before its cycle collector runs
+   * (0: by half of what the last collection left, QuickJS's own rule). */
+  size_t js_gc_growth;
 } m5_pocket_app_config;
 
 /* The mode this firmware was built in. */
