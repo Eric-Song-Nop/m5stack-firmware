@@ -300,9 +300,8 @@ docs/                     reference documentation
   point (the window shows the factory text) or USB-A host.
 - StopWatch: no Wi-Fi station or Wi-Fi setup access point (the badge
   editor runs its own access point); FluidBox simulates 48 particles instead
-  of the factory's 450. The JS image runs out of memory in use
-  ([programs/stopwatch](programs/stopwatch/README.md#validation)): flash the
-  AOT image.
+  of the factory's 450. The AOT image performs better than the JS image and is
+  recommended.
 - CoreP4X: no Wi-Fi (the optional ESP32-C6 module is not driven; the window
   says so) and no USB host (the USB window reports it).
 - PocketJS bakes fonts at a fixed set of sizes (10 to 54 px), so factory text

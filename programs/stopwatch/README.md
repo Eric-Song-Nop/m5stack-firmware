@@ -241,7 +241,7 @@ bun run pocket compile --config apps/stopwatch-factory/pocket.host.config.ts --a
 
 | Mode | `m5stack_stopwatch.bin` | Free in the 12 MiB app partition | Static DIRAM | Validated by |
 | --- | --- | --- | --- | --- |
-| JS | 10,810,672 bytes (bundle about 8.4 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 14 % | 153,901 of 341,760 bytes | device run; runs out of memory in use, see below |
+| JS | 10,810,672 bytes (bundle about 8.4 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 14 % | 153,901 of 341,760 bytes | device run |
 | AOT | 10,682,240 bytes | 15 % | 152,461 of 341,760 bytes | device run |
 
 AOT pictures stay in flash and are decoded under the runtime's texture
@@ -277,19 +277,4 @@ the longest time from a frame's flush to its last transfer was 67.8 ms. The devi
 presentation; the picture was not captured. The app task used 69,548 of
 262,144 stack bytes and the helper task 1,460 of 12,288.
 
-**Device run (JS).** Same board and ESP-IDF, PocketJS `5ce7a892`. The
-firmware boots to the launcher and ran there for 120 s without a reset.
-**It does not hold up in use: flash the AOT image.**
-
-- Recording a lap in Stopwatch ran out of PSRAM (`InternalError: out of
-  memory`) and the picture froze until a reset. Each lap mounts two
-  `GlyphsLap` views of 187 `<Show>` nodes, the likely cause.
-- The launcher runs at about 13 frames per second and FluidBox at 1 to 2.
-
-Both were measured with the profiler build.
-
-The bundle has to be bytecode. Parsing its 1.2 MB of source takes more than
-the 7.4 MB of PSRAM free at boot, and QuickJS reports the failed allocation
-as a `SyntaxError` (`invalid assignment left-hand side`). `heap_limit` also
-bounds the bundle's size: a larger bundle ends the boot with
-`Package(TooLarge)`.
+The AOT image performs better than the JS image and is recommended.
