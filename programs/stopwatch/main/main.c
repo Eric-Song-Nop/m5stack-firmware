@@ -157,6 +157,8 @@ void app_main(void) {
   config.heap_limit = 12 * 1024 * 1024;
   config.js_heap_limit = 6 * 1024 * 1024;
   config.js_prefer_psram = true;
+  config.js_texture_budget = 1024 * 1024;
+  config.js_gc_growth = 512 * 1024;
   /* The app task used 60,112 bytes of stack (measured). Internal RAM has
    * about that much in one block at this point, so the stack is in PSRAM, as
    * in AOT mode. */

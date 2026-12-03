@@ -39,7 +39,8 @@ embeds `apps/stopwatch-factory` with `m5_pocket_app()`.
   contact as `touch` (a task of core 0 reads it over I2C every 16 ms, and
   the app task's input poll takes the latest sample),
   KEYA/KEYB as `BTN.LTRIGGER`/`BTN.RTRIGGER`, a 6 MiB
-  QuickJS heap in PSRAM and the app task on core 1. Its stack is in PSRAM,
+  QuickJS heap in PSRAM that is collected after 512 KiB of growth, 1 MiB of
+  decoded pictures and the app task on core 1. Its stack is in PSRAM,
   128 KiB in JS mode and 256 KiB in AOT mode: the application uses 60,112
   bytes of stack in JS mode and 69,360 in AOT mode. When the task is created,
   internal RAM has no free block for the AOT stack and one of 64 KiB only
@@ -241,8 +242,8 @@ bun run pocket compile --config apps/stopwatch-factory/pocket.host.config.ts --a
 
 | Mode | `m5stack_stopwatch.bin` | Free in the 12 MiB app partition | Static DIRAM | Validated by |
 | --- | --- | --- | --- | --- |
-| JS | 10,810,672 bytes (bundle about 8.4 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 14 % | 153,901 of 341,760 bytes | device run |
-| AOT | 10,682,240 bytes | 15 % | 152,461 of 341,760 bytes | device run |
+| JS | 10,590,144 bytes (bundle about 8.1 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 16 % | 153,901 of 341,760 bytes | device run |
+| AOT | 9,968,896 bytes | 21 % | 152,461 of 341,760 bytes | device run |
 
 AOT pictures stay in flash and are decoded under the runtime's texture
 budget when drawn, so the 8 MiB PSRAM holds only the textures on screen
