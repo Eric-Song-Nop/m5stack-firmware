@@ -17,9 +17,13 @@ m5stack-firmware/
 │                             its host config (with app.fonts) and fonts/
 ├─ apps/sticks3-demos/        StickS3 application: demos of the board in place
 │                             of a factory recreation, same layout
+├─ apps/showcase*/            display layouts for photographs and renders
+│                             (Tab5, CoreP4X; JS mode only, -DM5_SHOWCASE)
 ├─ tests/                     aot-smoke (both modes, both targets) and tool tests
 ├─ tools/                     Pocket CLI launcher, formatter, frame profiler host
 │                             tool, simulator screenshots (screenshots.ts)
+│  └─ showcase/               pictures of the display layouts: simulator, board
+│                             frame buffer, ThreeRT renders
 └─ docs/                      reference documentation (APP-HOST.md: the host)
    └─ images/                 README screenshots, written by tools/screenshots.ts
 ```

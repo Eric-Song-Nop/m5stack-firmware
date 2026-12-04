@@ -1,0 +1,89 @@
+diff --git a/renderer/src/lib.rs b/renderer/src/lib.rs
+index 5c141cf..dc84d37 100644
+--- a/renderer/src/lib.rs
++++ b/renderer/src/lib.rs
+@@ -1000,6 +1000,7 @@ pub fn bake_sky(sky: &scene::SkyData, cloud_cover: f32, altitude: f32) -> SkyBak
+             };
+             SkyBaked { env: gpu::EnvMap { width: bake.width, height: bake.height, texels: bake.texels.clone() }, color: Vec3::ZERO, has_env: true, sun: None, horizon_v: 0.0 }
+         }
++        scene::SkyData::Hdri(e) => SkyBaked { env: gpu::EnvMap { width: e.width, height: e.height, texels: e.texels.clone() }, color: Vec3::ZERO, has_env: true, sun: None, horizon_v: 0.0 },
+         scene::SkyData::Color(c) => SkyBaked { env: gpu::EnvMap { width: 1, height: 1, texels: vec![[c.x, c.y, c.z, 1.0]] }, color: *c, has_env: false, sun: None, horizon_v: 0.0 },
+         scene::SkyData::None => SkyBaked { env: gpu::EnvMap { width: 1, height: 1, texels: vec![[0.0; 4]] }, color: Vec3::ZERO, has_env: false, sun: None, horizon_v: 0.0 },
+     }
+diff --git a/renderer/src/scene.rs b/renderer/src/scene.rs
+index bfdc918..0b28e9e 100644
+--- a/renderer/src/scene.rs
++++ b/renderer/src/scene.rs
+@@ -566,6 +566,60 @@ pub enum SkyData {
+     /// `altitude`: a planet's viewer altitude (m, `desc::Sky::Atmosphere::altitude`), or a flat world's sky.
+     Atmosphere { sun_dir: Vec3, sun_lux: Vec3, rayleigh: f32, mie: f32, g: f32, ground: Vec3, dynamic: bool, glow: crate::sky::Glow, altitude: Option<f32> },
+     Gradient(crate::sky::Gradient),
++    /// An equirectangular picture, already in the kernel's map (`hdri_env`).
++    Hdri(Arc<crate::gpu::EnvMap>),
++}
++
++/// An equirectangular HDR picture (EXR, or any format the `image` crate reads) as the kernel's environment map: the
++/// picture's directions as three.js's (`equirectUv`: its middle column is +x), turned by `rotation` about y, x
++/// `intensity`. At most 2048 x 1024: a larger picture is averaged down, so a small bright lamp keeps its light.
++fn hdri_env(t: &world::Texture, assets: &Path, intensity: f32, rotation: f32) -> Result<Arc<crate::gpu::EnvMap>> {
++    #[allow(clippy::type_complexity)]
++    static LAST: std::sync::Mutex<Option<((String, u32, u32), Arc<crate::gpu::EnvMap>)>> = std::sync::Mutex::new(None);
++    let (name, bytes) = match &t.source {
++        world::TextureSource::File(uri) => {
++            let path = crate::files::asset_path(assets, uri);
++            (file_key(&path), crate::files::read(&path).with_context(|| format!("environment {uri}"))?)
++        }
++        world::TextureSource::Encoded(b) => (bytes_key("encoded", b), b.to_vec()),
++        _ => return Err(anyhow!("an HDRI environment is a picture file")),
++    };
++    let key = (name, intensity.to_bits(), rotation.to_bits());
++    if let Some((k, e)) = LAST.lock().unwrap().as_ref() {
++        if *k == key {
++            return Ok(e.clone());
++        }
++    }
++    let src = image::load_from_memory(&bytes).context("environment picture")?.to_rgb32f();
++    let (sw, sh) = (src.width() as usize, src.height() as usize);
++    let (w, h) = (sw.clamp(2, 2048), sh.clamp(2, 1024));
++    let px = src.as_raw();
++    let finite = |v: f32| if v.is_finite() { v.clamp(0.0, 65000.0) } else { 0.0 };
++    // A box of the source per texel: rows by their range, columns wrapped.
++    let turn = -0.25 - rotation as f64 / std::f64::consts::TAU;
++    let texels = (0..w * h)
++        .into_par_iter()
++        .map(|i| {
++            let (x, y) = (i % w, i / w);
++            let (y0, y1) = (y * sh / h, ((y + 1) * sh).div_ceil(h).max(y * sh / h + 1).min(sh));
++            let u0 = ((x as f64 / w as f64 + turn).rem_euclid(1.0) * sw as f64).round() as usize;
++            let n = sw.div_ceil(w);
++            let mut sum = [0f64; 3];
++            for sy in y0..y1 {
++                for k in 0..n {
++                    let o = (sy * sw + (u0 + k) % sw) * 3;
++                    for c in 0..3 {
++                        sum[c] += finite(px[o + c]) as f64;
++                    }
++                }
++            }
++            let s = intensity as f64 / (n * (y1 - y0)) as f64;
++            [(sum[0] * s) as f32, (sum[1] * s) as f32, (sum[2] * s) as f32, 1.0]
++        })
++        .collect();
++    let env = Arc::new(crate::gpu::EnvMap { width: w as u32, height: h as u32, texels });
++    *LAST.lock().unwrap() = Some((key, env.clone()));
++    Ok(env)
+ }
+ 
+ /// The atmosphere's sun as the scene sees it now: the direction toward it (Y up) and its illuminance above the
+@@ -1420,7 +1474,10 @@ pub fn sky_data(w: &World, assets: &Path, matrix: &dyn Fn(u32) -> Mat4) -> Resul
+         }
+         Sky::Color { color, intensity, .. } if *intensity > 0.0 => SkyData::Color(Vec3::from(*color) * *intensity),
+         Sky::Color { .. } => SkyData::None,
+-        Sky::Hdri { .. } => return Err(anyhow!("hdri environments are not supported by the native renderer yet")),
++        Sky::Hdri { texture, intensity, rotation, .. } => {
++            let t = w.textures.get(texture).ok_or_else(|| anyhow!("unknown texture {texture}"))?;
++            SkyData::Hdri(hdri_env(t, assets, *intensity, *rotation)?)
++        }
+         Sky::Gradient { zenith, horizon, ground, intensity, horizon_exponent, glow, clouds, .. } => {
+             let cloud_map = match clouds.as_ref().and_then(|c| c.map.map(|m| (c, m))) {
+                 Some((c, tid)) => {
