@@ -3,7 +3,7 @@
 // (padded to a 512x512 texture and clipped to the screen); the function
 // screen adds its 14 touch areas, and a function window draws over it.
 import { Show } from "solid-js";
-import { For, Image, View } from "@pocketjs/framework/solid/components";
+import { For, Image, Text, View } from "@pocketjs/framework/solid/components";
 import { onMount } from "@pocketjs/framework/solid/lifecycle";
 import Dialog from "./Dialog.tsx";
 import GpioPopup from "./GpioPopup.tsx";
@@ -237,6 +237,11 @@ export default function App() {
       <Show when={startupOn()}>
         <View class="absolute top-0 w-[480] h-[480] overflow-hidden" style={{ insetL: startupX() }}>
           <Image class="absolute left-0 top-0 w-[512] h-[512]" src="assets/startup.png" />
+          {/* Not in the factory picture: PocketJS and this repository. */}
+          <Image class="absolute left-[112] top-[322] w-[256] h-[64]" src="assets/pocketjs.svg" />
+          <View class="absolute left-0 top-[382] w-[480] h-[20] items-center justify-center">
+            <Text class="text-base text-[#6B6570]">github.com/pocket-nexus/m5stack-firmware</Text>
+          </View>
         </View>
       </Show>
       <Show when={functionOn()}>

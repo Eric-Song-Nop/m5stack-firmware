@@ -33,6 +33,7 @@ used as it is.
 | File | Source |
 | --- | --- |
 | `startup.png`, `info.png`, `function.png` | `corep4_lvgl_ui_out/images/ui_img_corep4x_ui_{startup,info,function}_png.c` of M5CoreP4X-UserDemo (MIT, Copyright (c) 2026 M5Stack Technology CO LTD), decoded by `tools/convert-assets.ts`; info and function are RGB565A8, blended over the theme's 0xF5F5F5 |
+| `pocketjs.svg` | Not a factory asset: the PocketJS mark (`site/assets/favicon.svg` in the submodule) and its name in the site header's proportions, as outlines of Inter Tight Bold 3.004 (`github.com/rsms/inter-tight`, SIL OFL 1.1) |
 | `touch-canvas.png`, `imu-canvas.png` | Drawn by `tools/convert-assets.ts`: the empty 5x5 grid and the IMU view's background, shown until the board uploads its first texture |
 | `rec-canvas.png` | The idle Waveform card as `programs/corep4x/main/audio_draw.c` draws it |
 | `dash-h.png`, `dash-v.png` | Drawn by `tools/convert-assets.ts`: 512x2 and 2x512 strips of 7 px 0xCBD5E1 dashes and 5 px gaps, from which `frame.ts` cuts every dashed edge of the window frame |
@@ -106,6 +107,9 @@ factory's durations are counted in frames (`ease.ts`).
 
 ## Differences from the factory firmware
 
+- **Startup screen**: the PocketJS logo and this repository's address,
+  `github.com/pocket-nexus/m5stack-firmware`, are drawn under the factory
+  logo.
 - **Screen change**: the slide between the startup, info and function
   screens takes 300 ms; the factory's takes 500 ms.
 - **Frame rate**: the board runs one frame of the application at each
