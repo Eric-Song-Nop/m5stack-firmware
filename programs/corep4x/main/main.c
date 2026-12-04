@@ -53,6 +53,7 @@ typedef struct {
   uint32_t refreshes;
   bool paced;
   esp_lcd_touch_handle_t touch;
+  float unit; /* logical pixels per raster pixel */
 } corep4x_board_t;
 
 static corep4x_board_t board;
@@ -92,8 +93,8 @@ static bool read_touch(void *context, float *x, float *y) {
   if (svc_contacts(xs, ys, 1) == 0) {
     return false;
   }
-  *x = xs[0];
-  *y = ys[0];
+  *x = xs[0] * b->unit;
+  *y = ys[0] * b->unit;
   return true;
 }
 
@@ -181,7 +182,8 @@ void app_main(void) {
   m5_pocket_app_config_defaults(&config);
   assert(config.image->facts && config.image->facts->display);
   const uint32_t density = config.image->facts->display->raster_density;
-  assert(density == 1U);
+  assert(density >= 1U);
+  board.unit = 1.0f / (float)density;
   display_config(&config.display, config.image->logical_width * density,
                  config.image->logical_height * density);
   config.input.context = &board;

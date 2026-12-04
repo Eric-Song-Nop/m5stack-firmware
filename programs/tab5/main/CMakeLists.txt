@@ -20,10 +20,21 @@ idf_component_register(
 
 m5_strict_warnings(${COMPONENT_LIB})
 
+# -DM5_SHOWCASE=pocketjs or =threert embeds a display layout, apps/showcase-tab5
+# (JS mode only), in place of the factory demo.
+set(host_config "../../../apps/tab5-factory/pocket.host.config.ts")
+if(M5_SHOWCASE STREQUAL "pocketjs")
+    set(host_config "../../../apps/showcase-tab5/pocket.host.config.ts")
+elseif(M5_SHOWCASE STREQUAL "threert")
+    set(host_config "../../../apps/showcase-tab5/threert.host.config.ts")
+elseif(M5_SHOWCASE)
+    message(FATAL_ERROR "M5_SHOWCASE is pocketjs or threert, not ${M5_SHOWCASE}")
+endif()
+
 # The application and its host config live in apps/tab5-factory; the host
 # contract is this program's pocket.host.json.
 m5_pocket_app(
     TARGET ${COMPONENT_LIB}
     NAME tab5
-    HOST_CONFIG "../../../apps/tab5-factory/pocket.host.config.ts"
+    HOST_CONFIG "${host_config}"
     AOT_CRATE "../aot")

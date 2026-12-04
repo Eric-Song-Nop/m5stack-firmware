@@ -23,6 +23,9 @@ idf.py -B build-aot -DSDKCONFIG=build-aot/sdkconfig \
 idf.py -p <port> flash monitor          # or -B build-aot ... flash monitor
 ```
 
+`-DM5_SHOWCASE=pocketjs` or `=threert` embeds a display layout in place of the
+factory demo, in JS mode (`apps/showcase/README.md`).
+
 The JS build compiles `apps/tab5-factory/pocket.host.config.ts` against this
 program's host contract `pocket.host.json` and embeds the bundle. The AOT
 build runs `pocket compile --aot` on the same config, builds the crate

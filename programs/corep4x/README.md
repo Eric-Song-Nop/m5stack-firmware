@@ -48,6 +48,9 @@ idf.py -B build-aot -DSDKCONFIG=build-aot/sdkconfig \
 idf.py -p <port> flash monitor          # or -B build-aot ... flash monitor
 ```
 
+`-DM5_SHOWCASE=pocketjs` or `=threert` embeds a display layout in place of the
+factory demo, in JS mode (`apps/showcase/README.md`).
+
 The image needs an ESP32-P4 of chip revision 3.x
 (`CONFIG_ESP32P4_REV_MIN_300`), the one the CoreP4X carries. AOT mode keeps
 its own `dependencies.aot.lock`. `aot/src/lib.rs` maps the board values to

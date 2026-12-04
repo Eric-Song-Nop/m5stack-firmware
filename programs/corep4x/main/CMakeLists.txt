@@ -63,12 +63,23 @@ target_add_binary_data(${COMPONENT_LIB}
     "${CMAKE_CURRENT_LIST_DIR}/../assets/audio/startup_pcm_2ch_16k_16bit_4s.pcm"
     BINARY ALIGN 4 RENAME_TO startup_wav)
 
+# -DM5_SHOWCASE=pocketjs or =threert embeds a display layout, apps/showcase-corep4x
+# (JS mode only), in place of the factory demo.
+set(host_config "../../../apps/corep4x-factory/pocket.host.config.ts")
+if(M5_SHOWCASE STREQUAL "pocketjs")
+    set(host_config "../../../apps/showcase-corep4x/pocket.host.config.ts")
+elseif(M5_SHOWCASE STREQUAL "threert")
+    set(host_config "../../../apps/showcase-corep4x/threert.host.config.ts")
+elseif(M5_SHOWCASE)
+    message(FATAL_ERROR "M5_SHOWCASE is pocketjs or threert, not ${M5_SHOWCASE}")
+endif()
+
 # The application and its host config live in apps/corep4x-factory; the host
 # contract is this program's pocket.host.json.
 m5_pocket_app(
     TARGET ${COMPONENT_LIB}
     NAME corep4x
-    HOST_CONFIG "../../../apps/corep4x-factory/pocket.host.config.ts"
+    HOST_CONFIG "${host_config}"
     AOT_CRATE "../aot")
 
 # An empty SPIFFS for the "storage" partition, written with the application
