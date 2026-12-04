@@ -226,8 +226,6 @@ For the AtomS3 the `build/` commands build AOT mode: its
 - JS and AOT builds of one program share `managed_components/` and use
   different lock files (`dependencies.lock`, `dependencies.aot.lock`): run
   them one after the other, not at the same time.
-- MicroTS generates a Rust module of about 26 MB for the StopWatch AOT
-  build. A build used 2.3 GB of memory.
 - After switching the mode in `menuconfig`, run `idf.py reconfigure`.
 
 Each program README has the board's pins, the partition table and the

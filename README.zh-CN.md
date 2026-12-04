@@ -209,8 +209,6 @@ idf.py -B build-aot -DSDKCONFIG=build-aot/sdkconfig -p <port> flash monitor
   MicroTS 布局 oracle（`pocketjs.wasm`，属于被忽略的构建产物）。
 - 同一程序的 JS 与 AOT 构建共用 `managed_components/`，但使用不同的锁文件
   （`dependencies.lock`、`dependencies.aot.lock`）：请依次构建，不要同时进行。
-- StopWatch 的 AOT 构建会由 MicroTS 生成约 26 MB 的 Rust 模块，一次构建占用
-  2.3 GB 内存。
 - 在 `menuconfig` 中切换模式后，运行 `idf.py reconfigure`。
 
 各程序的 README 给出了开发板引脚、分区表和实测大小。

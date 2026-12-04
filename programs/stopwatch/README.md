@@ -181,11 +181,11 @@ python ../../tools/profile.py run <port> run.log --reset @idle 5s
 
 **In AOT mode the code runs from PSRAM; read-only data stays in flash.**
 `sdkconfig.aot` sets `CONFIG_SPIRAM_FETCH_INSTRUCTIONS`: the boot copies the
-2,427,736 bytes of code into PSRAM and maps them there, which takes
-2,432 KiB of the 8 MiB (38 pages of 64 KiB). A frame of the compiled
+1,656,832 bytes of code into PSRAM and maps them there, which takes
+1,664 KiB of the 8 MiB (26 pages of 64 KiB). A frame of the compiled
 application runs through more code than the 32 KiB instruction cache holds,
 and a cache miss then reads the octal PSRAM (eight data lines at 80 MHz)
-instead of the QIO flash (four). The 8,132,516 bytes of read-only data (the
+instead of the QIO flash (four). The 8,133,540 bytes of read-only data (the
 pictures) stay in flash: `CONFIG_SPIRAM_RODATA` is off. JS mode keeps its
 code in flash and the PSRAM for the QuickJS heap.
 
@@ -242,8 +242,8 @@ bun run pocket compile --config apps/stopwatch-factory/pocket.host.config.ts --a
 
 | Mode | `m5stack_stopwatch.bin` | Free in the 12 MiB app partition | Static DIRAM | Validated by |
 | --- | --- | --- | --- | --- |
-| JS | 10,590,144 bytes (bundle about 8.1 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 16 % | 153,901 of 341,760 bytes | device run |
-| AOT | 9,968,896 bytes | 21 % | 152,461 of 341,760 bytes | device run |
+| JS | 10,586,176 bytes (bundle about 8.1 MB: 3.7 MB big-number artwork, 1.8 MB factory glyph images) | 16 % | 153,901 of 341,760 bytes | device run |
+| AOT | 9,912,624 bytes | 21 % | 152,461 of 341,760 bytes | device run |
 
 AOT pictures stay in flash and are decoded under the runtime's texture
 budget when drawn, so the 8 MiB PSRAM holds only the textures on screen
