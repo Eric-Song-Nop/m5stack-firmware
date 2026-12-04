@@ -422,12 +422,15 @@ export const [screen, setScreen] = createSignal<i32>(0);
 export const [logoTabTop, setLogoTabTop] = createSignal<Px>(392);
 export const [logoTabOpacity, setLogoTabOpacity] = createSignal<f32>(0);
 export const [logo5Left, setLogo5Left] = createSignal<Px>(655);
+/** The PocketJS logo and the repository address under the factory logo. */
+export const [creditOpacity, setCreditOpacity] = createSignal<f32>(0);
 
 let startupPhase: i32 = 0;
 let startupFrames: i32 = 0;
 let logoTabY: Spring = { value: 0, velocity: 0, target: 0, stiffness: 0, damping: 0 };
 let logoTabFade: Tween = { value: 0, from: 0, target: 0, elapsed: 0, duration: 0 };
 let logo5X: Spring = { value: 0, velocity: 0, target: 0, stiffness: 0, damping: 0 };
+let creditFade: Tween = { value: 0, from: 0, target: 0, elapsed: 0, duration: 0 };
 let startupSoundPlayed: boolean = false;
 
 function stepStartup(): void {
@@ -444,6 +447,10 @@ function stepStartup(): void {
   if (startupPhase === 1) {
     logoTabY = stepSpring(logoTabY, DT);
     logoTabFade = stepTween(logoTabFade, DT);
+    // "Tab" rises through the credit's place: fade in once it is above it.
+    if (creditFade.target === f32(0) && logoTabY.value < f32(440)) {
+      creditFade = tweenTo(creditFade, f32(1), f32(0.4));
+    }
     if (settled(logoTabY)) {
       startupPhase = 2;
       logo5X = retarget(logo5X, f32(82));
@@ -468,6 +475,8 @@ function stepStartup(): void {
     }
     return;
   }
+  creditFade = stepTween(creditFade, DT);
+  setCreditOpacity(creditFade.value);
   // The logo images are 180x80 and 60x80, aligned to the top middle.
   setLogoTabTop(PX * (logoTabY.value * HALF));
   setLogoTabOpacity(logoTabFade.value);
@@ -1407,6 +1416,7 @@ export async function start(): Promise<void> {
   logoTabY = spring(f32(785), f32(0.6), f32(0.2));
   logoTabFade = tween(f32(0), f32(0.6));
   logo5X = spring(f32(700), f32(0.4), f32(0.2));
+  creditFade = tween(f32(0), f32(0.4));
   brightnessBump = tween(f32(0), f32(0.2));
   volumeBump = tween(f32(0), f32(0.2));
   dotX = tween(f32(0), f32(0.1));

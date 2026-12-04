@@ -30,6 +30,7 @@ import {
   comLines,
   countdown,
   cpuText,
+  creditOpacity,
   currentText,
   dateText,
   dismissToast,
@@ -119,6 +120,13 @@ export default function App() {
           </View>
           <View class="absolute left-0 top-[154] w-[32] h-[64]" style={{ insetL: logo5Left() }}>
             <Image class="w-[32] h-[64]" src="assets/logo-5.png" />
+          </View>
+          {/* Not in the factory animation: PocketJS and this repository. */}
+          <View class="absolute left-0 top-[264] w-[640] h-[52]" style={{ opacity: creditOpacity() }}>
+            <Image class="absolute left-[256] top-0 w-[128] h-[32]" src="assets/pocketjs.svg" />
+            <View class="absolute left-0 top-[34] w-[640] h-[16] items-center justify-center">
+              <Text class="text-xs text-[#6B6570]">github.com/pocket-nexus/m5stack-firmware</Text>
+            </View>
           </View>
           <View class="absolute left-[590] top-[332] w-[40] h-[16] items-center justify-center">
             <Text class="text-xs text-[#CCCCCC]">V0.5</Text>

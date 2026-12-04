@@ -49,7 +49,7 @@ before committing.
 | Flash contents | (bundle 4,551,304 bytes, of which 4,053,008 are the pack; 574,360 bytes of font atlases) | font atlases 562,640 bytes |
 | Internal RAM, static (DIRAM) | 102,420 of 441,296 bytes (.data 15,456, .bss 14,680) | 101,832 bytes (.data 15,440, .bss 14,656) |
 | Staging strips | 2 x 102,400 bytes internal DMA RAM (40 raster rows of 1280 px) | same |
-| Heaps | QuickJS and runtime heap limits 24 MiB each, PSRAM preferred | runtime heap limit 24 MiB; the 22 pictures are copied into the heap at mount: 3,469,312 bytes (also in flash) |
+| Heaps | QuickJS and runtime heap limits 24 MiB each, PSRAM preferred | runtime heap limit 24 MiB; the 23 pictures are copied into the heap at mount: 3,534,848 bytes (also in flash) |
 | App task stack | 192 KiB in PSRAM, QuickJS stack limit 144 KiB | 192 KiB in PSRAM |
 
 The pack holds the images (RGB565 background tiles and charts, RGBA8888 small
@@ -75,8 +75,8 @@ device run happened.
   in the format `images.json` names (the background tiles and I2C charts as
   RGB565, the rest RGBA8888), as the JS build does, so both modes draw the
   same full-resolution pictures. `aot/src/lib.rs` uses the generated
-  `load_images`, which copies the 22 textures into the heap at mount:
-  3,469,312 bytes of flash and the same in the heap.
+  `load_images`, which copies the 23 textures into the heap at mount:
+  3,534,848 bytes of flash and the same in the heap.
 - **Bridge delivery**: JS mode calls the `device.ts` host functions from
   `main.tsx`; AOT mode writes the fields directly. The board publishes
   `hostAttached` so that the AOT model also stops simulating.

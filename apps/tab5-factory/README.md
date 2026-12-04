@@ -38,6 +38,11 @@ most 512 px on a side: each picture is padded at its right and bottom, and
 the 1280x720 `launcher_bg` is cut into six tiles (`launcher-bg-<row>-<column>`).
 `mouse_cursor` (the USB mouse pointer) is not used.
 
+`assets/pocketjs.svg` is not a factory asset: it is the PocketJS mark
+(`site/assets/favicon.svg` in the submodule) and its name in the site
+header's proportions, as outlines of Inter Tight Bold 3.004
+(`github.com/rsms/inter-tight`, SIL OFL 1.1).
+
 ## Fonts
 
 `app.fonts` in `pocket.host.config.ts` declares the faces the factory's LVGL fonts are built
@@ -121,6 +126,9 @@ Requests: `backlight <0..100>`, `volume <0..100>`,
 
 ## Differences from the factory firmware
 
+- **Startup animation**: the PocketJS logo and this repository's address,
+  `github.com/pocket-nexus/m5stack-firmware`, fade in under the factory logo
+  once "TAB" has risen past their place. The animation's timing is unchanged.
 - **Font sizes**: PocketJS bakes a fixed slot table, so factory sizes
   without an `N/2` slot use the nearest one (see Fonts below): small labels
   at 16, 18 and 22 px are 1 to 2 logical px larger.
