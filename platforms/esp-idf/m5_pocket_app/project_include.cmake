@@ -80,6 +80,63 @@ function(m5_pocket_app)
             "      .physical_height = pocket_profile.facts->display->physical[1],\n"
             "      .logical_width = pocket_profile.facts->display->logical[0],\n"
             "      .logical_height = pocket_profile.facts->display->logical[1],\n")
+    elseif(CONFIG_M5_POCKET_APP_MODE_OXIDE)
+        pocketjs_profile_header(TARGET "${APP_TARGET}" NAME "${APP_NAME}"
+            HOST_CONFIG "${config}" PROFILE_EXPORT_DIR "${profile_dir}" DEPENDS ${APP_DEPENDS})
+        set(ox_gen "${CMAKE_CURRENT_BINARY_DIR}/pocketjs/${APP_NAME}")
+        set(raw_bundle "${ox_gen}/${APP_NAME}_raw.pkb")
+        set(ox_bundle "${ox_gen}/${APP_NAME}.pkb")
+        set(dependencies "${ox_gen}/${APP_NAME}.d")
+        if(DEFINED ENV{OXIDE_QJS} AND NOT "$ENV{OXIDE_QJS}" STREQUAL "")
+            set(_oxide_qjs_default "$ENV{OXIDE_QJS}")
+        else()
+            find_program(_oxide_qjs_default NAMES qjs)
+        endif()
+        set(oxide_qjs "${_oxide_qjs_default}" CACHE FILEPATH "Host quickjs-oxide qjs CLI (or set OXIDE_QJS / -Doxide_qjs=...)")
+        if(NOT oxide_qjs)
+            message(FATAL_ERROR "OXIDE mode requires host quickjs-oxide `qjs` CLI; pass -Doxide_qjs=/path/to/qjs or set OXIDE_QJS")
+        endif()
+        set(M5_POCKET_OXIDE_TS_BUNDLE "" CACHE FILEPATH "Optional replacement TypeScript bundle for QuickJS-Oxide .pkb")
+        set(pack_args "--input" "${raw_bundle}" "--output" "${ox_bundle}" "--qjs" "${oxide_qjs}")
+        set(pack_extra_deps "")
+        if(M5_POCKET_OXIDE_TS_BUNDLE)
+            list(APPEND pack_args "--ts-bundle" "${M5_POCKET_OXIDE_TS_BUNDLE}")
+            list(APPEND pack_extra_deps "${M5_POCKET_OXIDE_TS_BUNDLE}")
+        endif()
+        if(CONFIG_M5_POCKET_APP_OXIDE_NO_PERCEUS)
+            list(APPEND pack_args "--no-perceus")
+        endif()
+        if(NOT M5_POCKET_OXIDE_TS_BUNDLE AND CONFIG_M5_POCKET_APP_OXIDE_TS_SCHEMAS AND NOT CONFIG_M5_POCKET_APP_OXIDE_TS_SCHEMAS STREQUAL "none")
+            list(APPEND pack_args "--ts-schemas" "${CONFIG_M5_POCKET_APP_OXIDE_TS_SCHEMAS}")
+        endif()
+        _pocketjs_package_python(ox_python)
+        add_custom_command(
+            OUTPUT "${raw_bundle}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${ox_gen}"
+            COMMAND "${POCKETJS_CLI}" compile
+                --config "${config}"
+                --project-root "${project_root}" --outdir "${ox_gen}"
+                --plan-dir "${ox_gen}/plans" --output "${raw_bundle}" --depfile "${dependencies}"
+            DEPFILE "${dependencies}"
+            DEPENDS "${config}" "${POCKETJS_CLI}" ${APP_DEPENDS}
+            VERBATIM)
+        add_custom_command(
+            OUTPUT "${ox_bundle}"
+            COMMAND "${ox_python}" "${M5_POCKET_REPO_DIR}/tools/pack_oxide_pkb.py" ${pack_args}
+            DEPENDS "${raw_bundle}" "${oxide_qjs}" "${M5_POCKET_REPO_DIR}/tools/pack_oxide_pkb.py" ${pack_extra_deps}
+            COMMENT "QuickJS-Oxide: compiling ${APP_NAME} to OXBC v4 bytecode bundle"
+            VERBATIM)
+        _pocketjs_bundle_attach("${APP_TARGET}" "${APP_NAME}" "${ox_bundle}" "${profile_dir}")
+        set(mode M5_POCKET_APP_MODE_OXIDE)
+        set(bundle_include "#include \"pocketjs_bundle_${APP_NAME}.h\"\n")
+        set(bundle_fields
+            "      .bundle = pocketjs_bundle_${APP_NAME}.data,\n"
+            "      .bundle_size = pocketjs_bundle_${APP_NAME}.size,\n")
+        set(viewport_fields
+            "      .physical_width = pocketjs_bundle_${APP_NAME}_contract.physical_width,\n"
+            "      .physical_height = pocketjs_bundle_${APP_NAME}_contract.physical_height,\n"
+            "      .logical_width = pocketjs_bundle_${APP_NAME}_contract.logical_width,\n"
+            "      .logical_height = pocketjs_bundle_${APP_NAME}_contract.logical_height,\n")
     else()
         set(compile_args TARGET "${APP_TARGET}" NAME "${APP_NAME}" HOST_CONFIG "${config}"
             PROJECT_ROOT "${project_root}" PROFILE_EXPORT_DIR "${profile_dir}")

@@ -19,9 +19,11 @@
  * main.tsx calls them from an onFrame callback (js/m5-bridge.ts). */
 #include "app_internal.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "pocket/guest_idf.h"
 #include "pocket/package_source.h"
 #include "pocket/textures.h"
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,12 +35,31 @@ typedef struct {
   pocket_memory_package package;
   /* The collector threshold limit_gc_growth set. */
   size_t gc_threshold;
+  int64_t last_stats_log_us;
+  int64_t boot_us;
   /* Name bindings m5.textures has not delivered yet. */
   struct {
     char *name;
     int32_t handle;
   } bindings[M5_POCKET_APP_TEXTURES_MAX];
 } js_backend;
+
+static void log_qjs_stats(js_backend *js, const char *phase) {
+  JSContext *ctx = pocket_guest_idf_context(js->guest);
+  if (!ctx)
+    return;
+  JSMemoryUsage u;
+  JS_ComputeMemoryUsage(JS_GetRuntime(ctx), &u);
+  ESP_LOGI(TAG,
+           "qjs[%s]: malloc=%" PRId64 "B(cnt=%" PRId64 ") obj=%" PRId64
+           "(%" PRId64 "B) prop=%" PRId64 "(%" PRId64 "B) str=%" PRId64
+           "(%" PRId64 "B) fn=%" PRId64 "(%" PRId64 "B) arr=%" PRId64
+           " boot_ms=%.2f",
+           phase, u.malloc_size, u.malloc_count, u.obj_count, u.obj_size,
+           u.prop_count, u.prop_size, u.str_count, u.str_size, u.js_func_count,
+           u.js_func_size + u.js_func_code_size, u.array_count,
+           (double)js->boot_us / 1e3);
+}
 
 /* The booted backend, for the m5 namespace (one app runs at a time). */
 static js_backend *active;
@@ -239,7 +260,9 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
                 "add_display");
   if (err != ESP_OK)
     return err;
+  int64_t boot_t0 = esp_timer_get_time();
   int32_t boot = pocket_runtime_boot(js->runtime);
+  js->boot_us = esp_timer_get_time() - boot_t0;
   if (boot != POCKET_STATUS_OK) {
     ESP_LOGE(TAG, "boot status %d: %s", (int)boot,
              pocket_guest_idf_error(js->guest));
@@ -257,6 +280,8 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
   if (pocket_runtime_get_timing(js->runtime, &timing) != POCKET_STATUS_OK)
     return ESP_FAIL;
   app->cadence_hz = timing.cadence_hz;
+  js->last_stats_log_us = esp_timer_get_time();
+  log_qjs_stats(js, "boot");
   return ESP_OK;
 }
 
@@ -281,6 +306,11 @@ int32_t m5_pocket_backend_tick(m5_pocket_app *app) {
   int32_t status = pocket_runtime_tick(js->runtime);
   if (status != POCKET_STATUS_OK && app->stats.frame_errors == 0)
     ESP_LOGE(TAG, "guest: %s", pocket_guest_idf_error(js->guest));
+  int64_t now = esp_timer_get_time();
+  if (now - js->last_stats_log_us >= 5000000LL) {
+    js->last_stats_log_us = now;
+    log_qjs_stats(js, "run");
+  }
   return status;
 }
 

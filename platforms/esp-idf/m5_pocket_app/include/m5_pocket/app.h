@@ -32,6 +32,7 @@ extern "C" {
 typedef enum {
   M5_POCKET_APP_MODE_JS = 1,
   M5_POCKET_APP_MODE_AOT = 2,
+  M5_POCKET_APP_MODE_OXIDE = 3,
 } m5_pocket_app_mode;
 
 /* The application the m5_pocket_app() CMake helper embedded into the calling

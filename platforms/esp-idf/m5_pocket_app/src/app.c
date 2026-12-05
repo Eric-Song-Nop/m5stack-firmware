@@ -19,6 +19,8 @@ static atomic_bool running;
 m5_pocket_app_mode m5_pocket_app_build_mode(void) {
 #if CONFIG_M5_POCKET_APP_MODE_AOT
   return M5_POCKET_APP_MODE_AOT;
+#elif CONFIG_M5_POCKET_APP_MODE_OXIDE
+  return M5_POCKET_APP_MODE_OXIDE;
 #else
   return M5_POCKET_APP_MODE_JS;
 #endif

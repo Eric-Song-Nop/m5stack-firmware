@@ -15,7 +15,25 @@ menu "M5 PocketJS application host"
 
         config M5_POCKET_APP_MODE_AOT
             bool "AOT: MicroTS-compiled Rust static library"
+
+        config M5_POCKET_APP_MODE_OXIDE
+            bool "OXIDE: precompiled OXBC bytecode in quickjs-oxide-core (Perceus RC)"
     endchoice
+
+    config M5_POCKET_APP_OXIDE_NO_PERCEUS
+        bool "Disable Perceus RC during OXBC compilation (for A/B ablation)"
+        depends on M5_POCKET_APP_MODE_OXIDE
+        default n
+
+    config M5_POCKET_APP_OXIDE_TS_SCHEMAS
+        string "TypeScript schema prelude for PackedStruct (none, app, full)"
+        depends on M5_POCKET_APP_MODE_OXIDE
+        default "none"
+
+    config M5_POCKET_APP_OXIDE_STATS
+        bool "Enable Perceus RC runtime telemetry counters (perceus-stats)"
+        depends on M5_POCKET_APP_MODE_OXIDE
+        default n
 
     config M5_POCKET_APP_TASK_STACK
         int "App task stack bytes"
