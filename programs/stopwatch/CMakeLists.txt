@@ -9,7 +9,7 @@ list(APPEND EXTRA_COMPONENT_DIRS
 set(IDF_TARGET esp32s3)
 # The modes need different managed components (AOT links no QuickJS), so
 # each keeps its own lock file.
-if(M5_POCKET_APP_MODE STREQUAL "AOT")
+if(M5_POCKET_APP_MODE STREQUAL "AOT" OR M5_POCKET_APP_MODE STREQUAL "OXIDE")
     idf_build_set_property(DEPENDENCIES_LOCK
         "${CMAKE_CURRENT_LIST_DIR}/dependencies.aot.lock")
 endif()

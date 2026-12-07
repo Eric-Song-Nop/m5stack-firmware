@@ -10,6 +10,7 @@ enabling Oxide `PackedStruct` (`NewPackedStruct` / `ReusePackedStruct` /
 import argparse
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -22,6 +23,7 @@ BUNDLE_ALIGN = 16
 BUNDLE_FOOTER_SIZE = 8
 
 SECTION_JS = 3
+SECTION_PAK = 4
 SECTION_BYTECODE = 6
 
 QJBC_MAGIC = 0x43424A51
@@ -353,6 +355,11 @@ def main():
     ap.add_argument("--input", required=True, help="Input .pkb with JS source")
     ap.add_argument("--output", required=True, help="Output .pkb with OXBC bytecode")
     ap.add_argument("--qjs", required=True, help="Path to host quickjs-oxide qjs binary")
+    ap.add_argument(
+        "--qjsc",
+        default=None,
+        help="Optional path to host quickjs-oxide qjsc binary (defaults to sibling of --qjs when --ui-entry is used)",
+    )
     ap.add_argument("--no-perceus", action="store_true", help="Compile with OXIDE_NO_PERCEUS=1")
     ap.add_argument(
         "--ts-schemas",
@@ -361,11 +368,21 @@ def main():
         help="Prepend TS interface schemas and compile with --typescript for PackedStruct",
     )
     ap.add_argument(
+        "--ui-entry",
+        default=None,
+        help="Optional Perceus-UI v4 entry (.ts/.tsx) compiled directly via `qjsc --ui --ui-target pocket --style-base 0`",
+    )
+    ap.add_argument(
         "--ts-bundle",
         default=None,
         help="Optional replacement TypeScript bundle (.ts) to compile with --typescript instead of input .pkb JS section",
     )
-    ap.add_argument("--keep-debug", action="store_true", help="Do not pass -s to qjs")
+    ap.add_argument(
+        "--styles-json",
+        default=None,
+        help="Optional perceus-ui styles.json manifest to compile into PocketJS styles.bin inside .pkb pak section",
+    )
+    ap.add_argument("--keep-debug", action="store_true", help="Do not pass -s to qjs/qjsc")
     args = ap.parse_args()
 
     data = open(args.input, "rb").read()
@@ -387,42 +404,102 @@ def main():
         else:
             sections.append((kind, flags, payload))
 
-    assert js_bytes is not None and len(js_bytes) > 0, "No JS section found in input .pkb"
-
     prelude = b""
     use_ts = False
-    if args.ts_bundle:
+    if args.ui_entry:
+        js_bytes = open(args.ui_entry, "rb").read()
+    elif args.ts_bundle:
         js_bytes = open(args.ts_bundle, "rb").read()
         use_ts = True
-    elif args.ts_schemas == "app":
-        prelude = TS_PRELUDE_APP.encode("utf-8")
-        use_ts = True
-    elif args.ts_schemas == "full":
-        prelude = TS_PRELUDE_FULL.encode("utf-8")
-        use_ts = True
+    else:
+        assert js_bytes is not None and len(js_bytes) > 0, "No JS section found in input .pkb"
+        if args.ts_schemas == "app":
+            prelude = TS_PRELUDE_APP.encode("utf-8")
+            use_ts = True
+        elif args.ts_schemas == "full":
+            prelude = TS_PRELUDE_FULL.encode("utf-8")
+            use_ts = True
 
     with tempfile.TemporaryDirectory() as td:
-        src_path = os.path.join(td, "bundle.ts" if use_ts else "bundle.js")
         oxc_path = os.path.join(td, "bundle.oxc")
-        with open(src_path, "wb") as f:
-            if prelude:
-                f.write(prelude)
-            f.write(js_bytes)
-        cmd = [args.qjs]
-        if use_ts:
-            cmd.append("--typescript")
-        if not args.keep_debug:
-            cmd.append("-s")
-        cmd += ["--compile", oxc_path, src_path]
+        styles_json_path = args.styles_json
         env = os.environ.copy()
         if args.no_perceus:
             env["OXIDE_NO_PERCEUS"] = "1"
         else:
             env.pop("OXIDE_NO_PERCEUS", None)
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True)
-        if res.returncode != 0:
-            raise SystemExit(f"qjs --compile failed:\n{res.stdout}\n{res.stderr}")
+
+        if args.ui_entry:
+            qjsc_bin = args.qjsc or os.path.join(os.path.dirname(os.path.abspath(args.qjs)), "qjsc")
+            if not os.path.exists(qjsc_bin):
+                qjsc_bin = shutil.which("qjsc") or qjsc_bin
+            auto_styles = os.path.join(td, "styles.json")
+            cmd = [
+                qjsc_bin,
+                "--ui",
+                "--ui-target",
+                "pocket",
+                "--style-base",
+                "0",
+                "--emit-styles",
+                auto_styles,
+            ]
+            if not args.keep_debug:
+                cmd.append("-s")
+            cmd += ["-o", oxc_path, args.ui_entry]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if res.returncode != 0:
+                raise SystemExit(f"qjsc --ui failed:\n{res.stdout}\n{res.stderr}")
+            if not styles_json_path:
+                styles_json_path = auto_styles
+        else:
+            src_path = os.path.join(td, "bundle.ts" if use_ts else "bundle.js")
+            with open(src_path, "wb") as f:
+                if prelude:
+                    f.write(prelude)
+                f.write(js_bytes)
+            cmd = [args.qjs]
+            if use_ts:
+                cmd.append("--typescript")
+            if not args.keep_debug:
+                cmd.append("-s")
+            cmd += ["--compile", oxc_path, src_path]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if res.returncode != 0:
+                raise SystemExit(f"qjs --compile failed:\n{res.stdout}\n{res.stderr}")
         oxc_bytes = open(oxc_path, "rb").read()
+
+        if styles_json_path:
+            ts_runner = None
+            for cand in (
+                shutil.which("bun"),
+                os.path.expanduser("~/.bun/bin/bun"),
+                os.path.expanduser("~/.vite-plus/bin/bun"),
+                shutil.which("node"),
+            ):
+                if cand and os.path.exists(cand):
+                    ts_runner = cand
+                    break
+            if not ts_runner:
+                raise SystemExit("Neither bun nor node found (needed for compile_oxide_styles.ts)")
+            styles_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "compile_oxide_styles.ts")
+            pak_idx = next((i for i, sec in enumerate(sections) if sec[0] == SECTION_PAK), None)
+            if pak_idx is None:
+                raise SystemExit("Input .pkb has no SECTION_PAK (kind=4) to patch with styles.json")
+            in_pak = os.path.join(td, "in.pak")
+            out_pak = os.path.join(td, "out.pak")
+            with open(in_pak, "wb") as f:
+                f.write(sections[pak_idx][2])
+            sres = subprocess.run(
+                [ts_runner, styles_script, in_pak, styles_json_path, out_pak],
+                capture_output=True,
+                text=True,
+            )
+            if sres.returncode != 0:
+                raise SystemExit(f"compile_oxide_styles.ts failed:\n{sres.stdout}\n{sres.stderr}")
+            if sres.stdout.strip():
+                print(sres.stdout.strip())
+            sections[pak_idx] = (sections[pak_idx][0], sections[pak_idx][1], open(out_pak, "rb").read())
 
     assert oxc_bytes[:4] == b"OXBC", f"Expected OXBC magic, got {oxc_bytes[:4]!r}"
     engine_abi = hashlib.sha256(b"quickjs-oxide-core-oxbc-v4").digest()

@@ -126,6 +126,10 @@ elseif(M5_POCKET_APP_MODE STREQUAL "OXIDE")
     if(NOT DEFINED POCKETJS_RUST_FROM_SOURCE AND NOT POCKET_RUNTIME_ARCHIVE)
         set(POCKETJS_RUST_FROM_SOURCE ON CACHE BOOL "Build the PocketJS runtime archive from source")
     endif()
+    if(NOT DEFINED POCKETJS_CARGO AND m5_pocket_target STREQUAL "esp32s3"
+       AND EXISTS "$ENV{HOME}/.rustup/toolchains/esp/bin/cargo")
+        set(POCKETJS_CARGO "$ENV{HOME}/.rustup/toolchains/esp/bin/cargo" CACHE FILEPATH "Cargo of the Xtensa toolchain")
+    endif()
 else()
     list(APPEND EXTRA_COMPONENT_DIRS "${m5_pocket_components}/pocket_guest_quickjs")
     # Without a Registry archive the runtime archive is built from source:
