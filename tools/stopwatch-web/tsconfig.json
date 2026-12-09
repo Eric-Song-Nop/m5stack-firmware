@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "perceus-ui",
+    "paths": {
+      "perceus-ui": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/index.ts"],
+      "perceus-ui/browser": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/browser.ts"],
+      "perceus-ui/nav": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/nav.tsx"],
+      "perceus-ui/kit": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/kit.tsx"],
+      "perceus-ui/kernel": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/kernel/index.ts"],
+      "perceus-ui/jsx-runtime": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/jsx-runtime.ts"],
+      "perceus-ui/jsx-dev-runtime": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/jsx-dev-runtime.ts"],
+      "perceus-ui/*": ["/Users/eric/.lody/repos/github---pocket-nexus---quickjs-oxide/worktrees/b7333f04-a875-4d0a-96d8-2e302a98ea12/packages/perceus-ui/src/*"]
+    }
+  },
+  "include": [
+    "./**/*.ts",
+    "../../apps/stopwatch-perceus/**/*.ts",
+    "../../apps/stopwatch-perceus/**/*.tsx"
+  ]
+}

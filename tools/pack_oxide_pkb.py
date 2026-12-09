@@ -385,49 +385,6 @@ def main():
     ap.add_argument("--keep-debug", action="store_true", help="Do not pass -s to qjs/qjsc")
     args = ap.parse_args()
 
-    if args.ui_entry:
-        # Pure-Rust Perceus-UI v1 path (`docs/perceus-ui/implementation.md` §8.3 & G6):
-        # `qjsc ui build --strict` + `qjsc ui pack --base-pkb` compiles both OXBC bytecode
-        # and DCST v2 `ui:styles` with zero Node.js or Bun on the code/style path.
-        qjsc_bin = args.qjsc or os.path.join(os.path.dirname(os.path.abspath(args.qjs)), "qjsc")
-        if not os.path.exists(qjsc_bin):
-            qjsc_bin = shutil.which("qjsc") or qjsc_bin
-        env = os.environ.copy()
-        if args.no_perceus:
-            env["OXIDE_NO_PERCEUS"] = "1"
-        else:
-            env.pop("OXIDE_NO_PERCEUS", None)
-        with tempfile.TemporaryDirectory() as td:
-            build_dir = os.path.join(td, "pui-build")
-            build_cmd = [qjsc_bin, "ui", "build", args.ui_entry, "-o", build_dir]
-            if not args.no_perceus:
-                build_cmd.append("--strict")
-            bres = subprocess.run(build_cmd, env=env, capture_output=True, text=True)
-            if bres.returncode != 0:
-                raise SystemExit(f"qjsc ui build failed:\n{bres.stdout}\n{bres.stderr}")
-            if bres.stdout.strip():
-                print(bres.stdout.strip())
-
-            os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-            pack_cmd = [
-                qjsc_bin,
-                "ui",
-                "pack",
-                build_dir,
-                "--base-pkb",
-                args.input,
-                "-o",
-                args.output,
-            ]
-            if args.no_perceus:
-                pack_cmd.append("--dev")
-            pres = subprocess.run(pack_cmd, env=env, capture_output=True, text=True)
-            if pres.returncode != 0:
-                raise SystemExit(f"qjsc ui pack failed:\n{pres.stdout}\n{pres.stderr}")
-            if pres.stdout.strip():
-                print(pres.stdout.strip())
-        return
-
     data = open(args.input, "rb").read()
     magic, version, host_abi, section_count, _payload_hash = struct.unpack_from("<IIIIQ", data, 0)
     assert magic == BUNDLE_MAGIC and version == BUNDLE_VERSION, "Invalid .pkb header"
@@ -446,6 +403,114 @@ def main():
             continue
         else:
             sections.append((kind, flags, payload))
+
+    if args.ui_entry:
+        # Revised D11 boundary: `qjsc ui build` emits `app.oxc` + `styles.json`;
+        # PocketJS's `compile_oxide_styles.ts` translates `styles.json` -> `DCST` (`ui:styles`)
+        # and this script repacks the `.pkb` bundle with the `QJBC` envelope.
+        qjsc_bin = args.qjsc or os.path.join(os.path.dirname(os.path.abspath(args.qjs)), "qjsc")
+        if not os.path.exists(qjsc_bin):
+            qjsc_bin = shutil.which("qjsc") or qjsc_bin
+        env = os.environ.copy()
+        if args.no_perceus:
+            env["OXIDE_NO_PERCEUS"] = "1"
+        else:
+            env.pop("OXIDE_NO_PERCEUS", None)
+        with tempfile.TemporaryDirectory() as td:
+            build_dir = os.path.join(td, "pui-build")
+            build_cmd = [qjsc_bin, "ui", "build", args.ui_entry, "-o", build_dir]
+            if not args.no_perceus:
+                build_cmd.append("--strict")
+            else:
+                build_cmd.append("--no-strict")
+            bres = subprocess.run(build_cmd, env=env, capture_output=True, text=True)
+            if bres.returncode != 0:
+                raise SystemExit(f"qjsc ui build failed:\n{bres.stdout}\n{bres.stderr}")
+            if bres.stdout.strip():
+                print(bres.stdout.strip())
+
+            oxc_bytes = open(os.path.join(build_dir, "app.oxc"), "rb").read()
+            styles_json_path = os.path.join(build_dir, "styles.json")
+            if os.path.exists(styles_json_path):
+                ts_runner = None
+                for cand in (
+                    shutil.which("bun"),
+                    os.path.expanduser("~/.bun/bin/bun"),
+                    os.path.expanduser("~/.vite-plus/bin/bun"),
+                    shutil.which("node"),
+                ):
+                    if cand and os.path.exists(cand):
+                        ts_runner = cand
+                        break
+                if not ts_runner:
+                    raise SystemExit("Neither bun nor node found (needed for compile_oxide_styles.ts)")
+                styles_script = os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "compile_oxide_styles.ts"
+                )
+                pak_idx = next((i for i, sec in enumerate(sections) if sec[0] == SECTION_PAK), None)
+                if pak_idx is None:
+                    raise SystemExit("Input .pkb has no SECTION_PAK (kind=4) to patch with styles.json")
+                in_pak = os.path.join(td, "in.pak")
+                out_pak = os.path.join(td, "out.pak")
+                with open(in_pak, "wb") as f:
+                    f.write(sections[pak_idx][2])
+                sres = subprocess.run(
+                    [ts_runner, styles_script, in_pak, styles_json_path, out_pak],
+                    capture_output=True,
+                    text=True,
+                )
+                if sres.returncode != 0:
+                    raise SystemExit(f"compile_oxide_styles.ts failed:\n{sres.stdout}\n{sres.stderr}")
+                if sres.stdout.strip():
+                    print(sres.stdout.strip())
+                sections[pak_idx] = (
+                    sections[pak_idx][0],
+                    sections[pak_idx][1],
+                    open(out_pak, "rb").read(),
+                )
+
+            assert oxc_bytes[:4] == b"OXBC", f"Expected OXBC magic, got {oxc_bytes[:4]!r}"
+            engine_abi = oxc_bytes[12:44] if len(oxc_bytes) >= 44 else hashlib.sha256(b"quickjs-oxide-core-oxbc-v5").digest()
+            envelope = (
+                struct.pack("<IIII", QJBC_MAGIC, QJBC_VERSION, QJBC_HEADER_SIZE, QJBC_FLAGS)
+                + engine_abi
+                + oxc_bytes
+            )
+            sections.append((SECTION_BYTECODE, 0, envelope))
+            sections.sort(key=lambda item: item[0])
+
+            table_end = BUNDLE_HEADER_SIZE + len(sections) * BUNDLE_SECTION_SIZE
+            cursor = align_up(table_end)
+            table = bytearray()
+            payloads_buf = bytearray()
+            payload_chunks = []
+            for kind, flags, payload in sections:
+                pad = cursor - (table_end + len(payloads_buf))
+                if pad > 0:
+                    payloads_buf.extend(b"\x00" * pad)
+                sec_off = cursor
+                table.extend(struct.pack("<IIII", kind, flags, sec_off, len(payload)))
+                payloads_buf.extend(payload)
+                payload_chunks.append(payload)
+                cursor = align_up(sec_off + len(payload))
+            final_pad = cursor - (table_end + len(payloads_buf))
+            if final_pad > 0:
+                payloads_buf.extend(b"\x00" * final_pad)
+            payload_hash = fnv1a64(payload_chunks)
+            header = (
+                struct.pack("<IIIIQ", BUNDLE_MAGIC, BUNDLE_VERSION, host_abi, len(sections), payload_hash)
+                + profile_hash
+                + reserved
+            )
+            body = header + bytes(table) + bytes(payloads_buf)
+            footer = struct.pack("<Q", fnv1a64([body]))
+            os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
+            with open(args.output, "wb") as f:
+                f.write(body + footer)
+            print(
+                f"pack_oxide_pkb (perceus-ui): oxbc={len(oxc_bytes)}B -> out={len(body) + len(footer)}B"
+            )
+        return
 
     prelude = b""
     use_ts = False

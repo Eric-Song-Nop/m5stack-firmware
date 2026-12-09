@@ -33,24 +33,57 @@ function main(): void {
     if (m) bakedFontSlots.add(Number(m[1]));
   }
 
-  const rawManifest = JSON.parse(fs.readFileSync(stylesJsonPath, "utf8")) as Record<string, number>;
-  const entries = Object.entries(rawManifest).sort((a, b) => a[1] - b[1]);
+  interface StyleLocation {
+    file: string;
+    line: number;
+    column?: number;
+    col?: number;
+  }
+  interface StyleEntryV1 {
+    id: number;
+    classes: string;
+    locations?: StyleLocation[];
+  }
+  interface StylesJsonV1 {
+    version: number;
+    styles?: StyleEntryV1[];
+    entries?: StyleEntryV1[];
+  }
+
+  const parsed = JSON.parse(fs.readFileSync(stylesJsonPath, "utf8")) as
+    | StylesJsonV1
+    | Record<string, number>;
+  const rawList =
+    typeof parsed === "object" && parsed !== null
+      ? ((parsed as StylesJsonV1).styles ?? (parsed as StylesJsonV1).entries)
+      : undefined;
+  const entries: Array<[string, number, StyleLocation[]]> = Array.isArray(rawList)
+    ? rawList
+        .map((e): [string, number, StyleLocation[]] => [e.classes, e.id, e.locations ?? []])
+        .sort((a, b) => a[1] - b[1])
+    : Object.entries(parsed as Record<string, number>)
+        .map(([cls, id]): [string, number, StyleLocation[]] => [cls, id, []])
+        .sort((a, b) => a[1] - b[1]);
 
   const records: StyleRecord[] = [];
   const usedFontSlots = new Set<number>();
 
   for (let i = 0; i < entries.length; i++) {
-    const [classLiteral, id] = entries[i];
+    const [classLiteral, id, locations] = entries[i];
+    const locSuffix =
+      locations.length > 0
+        ? ` at ${locations[0].file}:${locations[0].line}:${locations[0].column ?? locations[0].col ?? 1}`
+        : "";
     if (id !== i) {
       throw new Error(
-        `compile_oxide_styles: expected contiguous style IDs starting at 0 (got id=${id} at index ${i} for "${classLiteral}"). Pass --ui-target pocket --style-base 0 to qjsc --ui.`
+        `compile_oxide_styles: expected contiguous style IDs starting at 0 (got id=${id} at index ${i} for "${classLiteral}"${locSuffix}).`
       );
     }
     const rec = parseClassLiteral(classLiteral);
     if (rec === null) {
       const bad = unknownUtilities(classLiteral);
       throw new Error(
-        `compile_oxide_styles: failed to parse class "${classLiteral}" (id=${id}); unknown utilities: ${bad.join(", ") || "(empty/invalid)"}`
+        `compile_oxide_styles: failed to parse class "${classLiteral}" (id=${id})${locSuffix}; unknown utilities: ${bad.join(", ") || "(empty/invalid)"}`
       );
     }
     for (const variant of [rec.base, rec.focus, rec.active, rec.hover]) {
