@@ -22,6 +22,12 @@ idf_component_register(
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror)
 m5_strict_warnings(${COMPONENT_LIB})
 
+if(CONFIG_M5_POCKET_APP_MODE_OXIDE AND NOT M5_POCKET_OXIDE_UI_ENTRY AND NOT M5_POCKET_OXIDE_TS_BUNDLE)
+    set(M5_POCKET_OXIDE_UI_ENTRY
+        "${CMAKE_CURRENT_LIST_DIR}/../../../apps/stopwatch-perceus/app.tsx"
+        CACHE FILEPATH "Perceus-UI v1 StopWatch entry" FORCE)
+endif()
+
 m5_pocket_app(
     TARGET ${COMPONENT_LIB}
     NAME stopwatch

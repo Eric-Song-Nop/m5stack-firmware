@@ -100,6 +100,34 @@ static void log_oxide_stats(oxide_backend *ox, const char *phase) {
   pocket_oxide_stats st;
   if (!pocket_oxide_guest_stats(ox->guest, &st))
     return;
+  pocket_oxide_pui_stats pui;
+  if (pocket_oxide_guest_pui_stats(ox->guest, &pui) && pui.pui_mounted) {
+    ESP_LOGI(TAG,
+             "oxide[%s]: heap_res=%u obj_live=%u(%uB) packed_live=%u(%uB) "
+             "shapes=%u(%uB) str_live=%u(%uB) val=%u/%u code=%u/%u gc=%" PRIu64
+             "(freed=%" PRIu64 "B,live=%uB,ms=%.2f) perceus[drop=%" PRIu64
+             " eager_obj=%" PRIu64 " eager_pkd=%" PRIu64 " reuse_obj=%" PRIu64
+             "/%" PRIu64 " reuse_spr=%" PRIu64 "/%" PRIu64 " pkd_alloc=%" PRIu64
+             " pkd_reuse=%" PRIu64 "/%" PRIu64 " pkd_inf=%" PRIu64
+             "] pui[active=%" PRIu64 " idle_skip=%" PRIu64 " manual_gc=%" PRIu64
+             " recover=%" PRIu64 " view_err=%" PRIu64 " wake=%" PRId64
+             "] boot_ms=%.2f",
+             phase, (unsigned)st.heap_reserved, (unsigned)st.objects_live,
+             (unsigned)st.objects_used, (unsigned)st.packed_live,
+             (unsigned)st.packed_used, (unsigned)st.shapes_live,
+             (unsigned)st.shapes_used, (unsigned)st.strings_live,
+             (unsigned)st.strings_used, (unsigned)st.values_used_slots,
+             (unsigned)st.values_cap_slots, (unsigned)st.code_units,
+             (unsigned)st.code_insns, st.gc_collections, st.gc_freed_bytes,
+             (unsigned)st.gc_live_bytes, (double)st.gc_time_ns / 1e6,
+             st.drop_reg_calls, st.eager_drops_object, st.eager_drops_packed,
+             st.reuse_object_hits, st.reuse_object_misses, st.reuse_spread_hits,
+             st.reuse_spread_misses, st.packed_allocs, st.reuse_packed_hits,
+             st.reuse_packed_misses, st.packed_inflations, pui.active_frames,
+             pui.idle_frames_skipped, pui.manual_gc_runs, pui.step_recoveries,
+             pui.view_errors, pui.next_wake, (double)st.boot_us / 1e3);
+    return;
+  }
   ESP_LOGI(
       TAG,
       "oxide[%s]: heap_res=%u obj_live=%u(%uB) packed_live=%u(%uB) "
@@ -197,12 +225,9 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
                 "add_display");
   if (err != ESP_OK)
     return err;
-  int32_t boot = pocket_runtime_boot(ox->runtime);
-  if (boot != POCKET_STATUS_OK) {
-    ESP_LOGE(TAG, "boot status %d: %s", (int)boot,
-             pocket_oxide_guest_error(ox->guest));
-    return ESP_FAIL;
-  }
+  /* Install the M5 hardware bridge before boot so Protocol v1 typed ports
+   * (`ui.__pui_ports`) see real RTC/power/settings during `app.init()`, while
+   * legacy `globalThis.m5` is also mounted inside `Guest::initialize`. */
   const pocket_oxide_m5_bridge bridge = {
       .ctx = ox,
       .next_value = cb_next_value,
@@ -211,6 +236,19 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
       .next_texture = cb_next_texture,
   };
   err = check(pocket_oxide_guest_install_m5(ox->guest, &bridge), "install_m5");
+  if (err != ESP_OK)
+    return err;
+  uint8_t fp[32] = {0};
+  if (pocket_oxide_engine_fingerprint(fp)) {
+    ESP_LOGI(TAG, "oxide engine fingerprint: %02x%02x%02x%02x%02x%02x%02x%02x",
+             fp[0], fp[1], fp[2], fp[3], fp[4], fp[5], fp[6], fp[7]);
+  }
+  int32_t boot = pocket_runtime_boot(ox->runtime);
+  if (boot != POCKET_STATUS_OK) {
+    ESP_LOGE(TAG, "boot status %d: %s", (int)boot,
+             pocket_oxide_guest_error(ox->guest));
+    return ESP_FAIL;
+  }
   if (err == ESP_OK && config->js_texture_budget)
     err = check(pocket_runtime_set_texture_budget(ox->runtime,
                                                   config->js_texture_budget),
