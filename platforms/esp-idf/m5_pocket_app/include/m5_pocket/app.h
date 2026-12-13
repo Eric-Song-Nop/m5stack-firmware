@@ -92,6 +92,11 @@ typedef struct {
   /* Raster-row quantum of the split (0: dpi.row_alignment for
    * M5_POCKET_DISPLAY_ESP_DPI, else 1). */
   uint32_t ppa_row_alignment;
+#elif CONFIG_IDF_TARGET_ESP32S3
+  /* Enable dual-core software rasterizer via pocket_render_lanes. */
+  bool render_lanes;
+  int render_lanes_helper_core; /* e.g. 0 when app task runs on core 1 */
+  uint32_t render_lanes_band_rows; /* 0 selects default 16 */
 #endif
 } m5_pocket_display_config;
 

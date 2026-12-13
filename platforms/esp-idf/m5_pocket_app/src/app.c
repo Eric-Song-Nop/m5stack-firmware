@@ -11,6 +11,8 @@
 #include "pocket/render_esp_ppa.h"
 #include "pocketjs/esp32p4_ppa_lanes.h"
 #include "pocketjs/esp32p4_ppa_status.h"
+#elif CONFIG_IDF_TARGET_ESP32S3
+#include "pocket/render_lanes.h"
 #endif
 
 static const char *TAG = "m5_pocket_app";
@@ -126,6 +128,29 @@ static esp_err_t create_renderer(m5_pocket_app *app) {
   app->ppa_lanes = pair;
   app->devices.renderer = pocketjs_esp32p4_ppa_lanes_vtable();
   app->devices.renderer_context = pair;
+#elif CONFIG_IDF_TARGET_ESP32S3
+  const m5_pocket_display_config *display = &app->config.display;
+  const m5_pocket_app_image *image = app->config.image;
+  if (!display->render_lanes)
+    return ESP_OK;
+  const uint32_t density = image->facts && image->facts->display
+                               ? image->facts->display->raster_density
+                               : 1;
+  pocket_render_lanes_config_t lcfg;
+  pocket_render_lanes_config_defaults(&lcfg);
+  lcfg.scale = density ? density : 1;
+  lcfg.helper_core = display->render_lanes_helper_core;
+  lcfg.band_rows =
+      display->render_lanes_band_rows ? display->render_lanes_band_rows : 16;
+  pocket_render_lanes_t *lanes = NULL;
+  esp_err_t err = pocket_render_lanes_create(&lcfg, &lanes);
+  if (err != ESP_OK)
+    return err;
+  app->sw_lanes = lanes;
+  app->devices.renderer = pocket_render_lanes_vtable();
+  app->devices.renderer_context = lanes;
+  ESP_LOGI(TAG, "dual-core pocket_render_lanes active (helper_core=%d, band_rows=%u)",
+           lcfg.helper_core, (unsigned)lcfg.band_rows);
 #else
   (void)app;
 #endif
@@ -166,6 +191,12 @@ static void destroy_devices(m5_pocket_app *app) {
   if (app->display_object &&
       app->config.display.kind == M5_POCKET_DISPLAY_ESP_DPI)
     pocket_display_esp_dpi_destroy(app->display_object);
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+  if (app->sw_lanes) {
+    pocket_render_lanes_destroy((pocket_render_lanes_t *)app->sw_lanes);
+    app->sw_lanes = NULL;
+  }
 #endif
   if (app->display_object &&
       app->config.display.kind == M5_POCKET_DISPLAY_ESP_LCD)

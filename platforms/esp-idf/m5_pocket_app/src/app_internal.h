@@ -24,6 +24,7 @@ struct m5_pocket_app {
   m5_pocket_devices devices;
   void *display_object; /* pocket_display_esp_lcd / _dpi, when created */
   void *ppa_devices[2], *ppa_renderers[2], *ppa_lanes;
+  void *sw_lanes; /* pocket_render_lanes_t on ESP32-S3 */
   void *backend; /* mode state */
   uint32_t cadence_hz;
   TaskHandle_t task;

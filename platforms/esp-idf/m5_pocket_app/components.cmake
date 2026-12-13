@@ -89,6 +89,9 @@ if(m5_pocket_target STREQUAL "esp32p4")
     list(APPEND EXTRA_COMPONENT_DIRS
         "${m5_pocket_components}/pocket_display_esp_dpi"
         "${m5_pocket_components}/pocket_render_esp_ppa")
+elseif(m5_pocket_target STREQUAL "esp32s3")
+    list(APPEND EXTRA_COMPONENT_DIRS
+        "${m5_pocket_components}/pocket_render_lanes")
 endif()
 
 if(NOT DEFINED POCKETJS_CLI)
