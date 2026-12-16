@@ -1,6 +1,7 @@
 /* OXIDE mode: precompiled OXBC v4 bytecode runs in quickjs-oxide-core
  * (no_std, Perceus RC, zero-copy Flash __pak, zero JS compiler on device). */
 #include "app_internal.h"
+#include "profile.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "pocket/guest_oxide.h"
@@ -266,7 +267,12 @@ esp_err_t m5_pocket_backend_boot(m5_pocket_app *app) {
 
 int32_t m5_pocket_backend_tick(m5_pocket_app *app) {
   oxide_backend *ox = app->backend;
-  int32_t status = pocket_runtime_tick(ox->runtime);
+  m5_pocket_profile_stage(M5_POCKET_STAGE_MODEL);
+  int32_t status = pocket_runtime_advance(ox->runtime);
+  if (status == POCKET_STATUS_OK) {
+    m5_pocket_profile_stage(M5_POCKET_STAGE_DRAW);
+    status = pocket_runtime_present(ox->runtime);
+  }
   if (status != POCKET_STATUS_OK && app->stats.frame_errors == 0)
     ESP_LOGE(TAG, "guest: %s", pocket_oxide_guest_error(ox->guest));
   int64_t now = esp_timer_get_time();
