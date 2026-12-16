@@ -477,3 +477,12 @@ esp_err_t m5_pocket_app_set_texture(m5_pocket_app *app, const char *name,
     *handle = uploaded;
   return ESP_OK;
 }
+
+esp_err_t m5_pocket_app_eval_oxbc(m5_pocket_app *app, const uint8_t *bytes,
+                                  size_t len) {
+  if (!app || !app->backend)
+    return ESP_ERR_INVALID_STATE;
+  if (!bytes || len == 0)
+    return ESP_ERR_INVALID_ARG;
+  return m5_pocket_backend_eval_oxbc(app, bytes, len);
+}

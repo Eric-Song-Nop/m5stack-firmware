@@ -348,3 +348,17 @@ esp_err_t m5_pocket_backend_bind_texture(m5_pocket_app *app, const char *name,
   ox->bindings[slot].handle = handle;
   return ESP_OK;
 }
+
+esp_err_t m5_pocket_backend_eval_oxbc(m5_pocket_app *app, const uint8_t *bytes,
+                                      size_t len) {
+  oxide_backend *ox = app->backend;
+  if (!ox || !ox->guest)
+    return ESP_ERR_INVALID_STATE;
+  int32_t st = pocket_oxide_guest_eval_oxbc(ox->guest, bytes, len);
+  if (st != POCKET_STATUS_OK) {
+    ESP_LOGE(TAG, "eval_oxbc failed (%d): %s", (int)st,
+             pocket_oxide_guest_error(ox->guest));
+    return ESP_FAIL;
+  }
+  return ESP_OK;
+}

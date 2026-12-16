@@ -381,3 +381,11 @@ esp_err_t m5_pocket_backend_bind_texture(m5_pocket_app *app, const char *name,
   js->bindings[slot].handle = handle;
   return ESP_OK;
 }
+
+esp_err_t m5_pocket_backend_eval_oxbc(m5_pocket_app *app, const uint8_t *bytes,
+                                      size_t len) {
+  (void)app;
+  (void)bytes;
+  (void)len;
+  return ESP_ERR_NOT_SUPPORTED;
+}

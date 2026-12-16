@@ -518,7 +518,7 @@ def main():
         js_bytes = open(args.ui_entry, "rb").read()
     elif args.ts_bundle:
         js_bytes = open(args.ts_bundle, "rb").read()
-        use_ts = True
+        use_ts = args.ts_bundle.endswith((".ts", ".tsx"))
     else:
         assert js_bytes is not None and len(js_bytes) > 0, "No JS section found in input .pkb"
         if args.ts_schemas == "app":
@@ -610,7 +610,11 @@ def main():
             sections[pak_idx] = (sections[pak_idx][0], sections[pak_idx][1], open(out_pak, "rb").read())
 
     assert oxc_bytes[:4] == b"OXBC", f"Expected OXBC magic, got {oxc_bytes[:4]!r}"
-    engine_abi = hashlib.sha256(b"quickjs-oxide-core-oxbc-v4").digest()
+    engine_abi = (
+        oxc_bytes[12:44]
+        if len(oxc_bytes) >= 44
+        else hashlib.sha256(b"quickjs-oxide-core-oxbc-v5").digest()
+    )
     envelope = (
         struct.pack("<IIII", QJBC_MAGIC, QJBC_VERSION, QJBC_HEADER_SIZE, QJBC_FLAGS)
         + engine_abi

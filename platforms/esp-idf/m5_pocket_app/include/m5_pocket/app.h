@@ -280,6 +280,12 @@ esp_err_t m5_pocket_app_set_texture(m5_pocket_app *app, const char *name,
                                     uint32_t height, size_t stride_bytes,
                                     int32_t *handle);
 
+/* OXIDE mode: evaluate an additional precompiled OXBC module into the live
+ * guest VM (call only on the app task, e.g. from before_frame). Returns
+ * ESP_ERR_NOT_SUPPORTED in JS/AOT modes. */
+esp_err_t m5_pocket_app_eval_oxbc(m5_pocket_app *app, const uint8_t *bytes,
+                                  size_t len);
+
 #ifdef __cplusplus
 }
 #endif

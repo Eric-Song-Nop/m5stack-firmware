@@ -63,4 +63,6 @@ int32_t m5_pocket_backend_upload_texture(m5_pocket_app *app,
 void m5_pocket_backend_free_texture(m5_pocket_app *app, int32_t handle);
 esp_err_t m5_pocket_backend_bind_texture(m5_pocket_app *app, const char *name,
                                          int32_t handle);
+esp_err_t m5_pocket_backend_eval_oxbc(m5_pocket_app *app, const uint8_t *bytes,
+                                      size_t len);
 pocket_runtime *m5_pocket_backend_runtime(m5_pocket_app *app);
